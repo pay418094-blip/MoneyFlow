@@ -1,27 +1,37 @@
+
 name: Build APK
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: subosito/flutter-action@v2
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
-          channel: 'stable'
+          distribution: temurin
+          java-version: '17'
 
-      - name: Ensure Android files exist
-        run: if [ ! -d "android" ]; then flutter create --platforms=android .; fi
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate Android project
+        run: flutter create --platforms=android --org com.moneyflow .
 
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Build Release APK
+      - name: Build APK
         run: flutter build apk --release
 
       - name: Upload APK
@@ -29,3 +39,4 @@ jobs:
         with:
           name: MoneyFlow-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+          
