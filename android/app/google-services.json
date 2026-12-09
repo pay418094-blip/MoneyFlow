@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "495568834822",
+    "project_id": "moneyflow-ef327",
+    "storage_bucket": "moneyflow-ef327.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:495568834822:android:a86ed7b201b7f8f32ace87",
+        "android_client_info": {
+          "package_name": "com.moneyflow.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAbomxcy74H9yGKRoLbh9TqydDaiKUyJlc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
