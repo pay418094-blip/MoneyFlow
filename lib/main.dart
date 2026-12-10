@@ -651,5 +651,5 @@ class _HomePageState extends State<HomePage> {
                 ),
                 child: Row(
                   children: [
-                    Expanded(
+                    Expanded(_summaryItem()
  
