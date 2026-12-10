@@ -9,9 +9,7 @@ import 'package:intl/intl.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   await Firebase.initializeApp();
-
   runApp(const MoneyFlowApp());
 }
 
@@ -35,6 +33,9 @@ class MoneyFlowApp extends StatelessWidget {
     );
   }
 }
+
+// รองรับ test เดิมที่เรียก MyApp
+typedef MyApp = MoneyFlowApp;
 
 // AUTH GATE
 
@@ -97,15 +98,21 @@ class _LoginPageState extends State<LoginPage> {
       }
     } on FirebaseAuthException catch (e) {
       if (mounted) {
-        setState(() => error = e.message ?? 'เข้าสู่ระบบไม่สำเร็จ');
+        setState(() {
+          error = e.message ?? 'เข้าสู่ระบบไม่สำเร็จ';
+        });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => error = 'เกิดข้อผิดพลาด: $e');
+        setState(() {
+          error = 'เกิดข้อผิดพลาด: $e';
+        });
       }
     } finally {
       if (mounted) {
-        setState(() => busy = false);
+        setState(() {
+          busy = false;
+        });
       }
     }
   }
@@ -131,15 +138,21 @@ class _LoginPageState extends State<LoginPage> {
       await FirebaseAuth.instance.signInWithCredential(credential);
     } on FirebaseAuthException catch (e) {
       if (mounted) {
-        setState(() => error = e.message ?? 'Google login ไม่สำเร็จ');
+        setState(() {
+          error = e.message ?? 'Google login ไม่สำเร็จ';
+        });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => error = 'Google login ไม่สำเร็จ: $e');
+        setState(() {
+          error = 'Google login ไม่สำเร็จ: $e';
+        });
       }
     } finally {
       if (mounted) {
-        setState(() => busy = false);
+        setState(() {
+          busy = false;
+        });
       }
     }
   }
@@ -156,7 +169,9 @@ class _LoginPageState extends State<LoginPage> {
       if (result.status != LoginStatus.success ||
           result.accessToken == null) {
         if (mounted) {
-          setState(() => error = 'เข้าสู่ระบบ Facebook ไม่สำเร็จ');
+          setState(() {
+            error = 'เข้าสู่ระบบ Facebook ไม่สำเร็จ';
+          });
         }
         return;
       }
@@ -168,15 +183,21 @@ class _LoginPageState extends State<LoginPage> {
       await FirebaseAuth.instance.signInWithCredential(credential);
     } on FirebaseAuthException catch (e) {
       if (mounted) {
-        setState(() => error = e.message ?? 'Facebook login ไม่สำเร็จ');
+        setState(() {
+          error = e.message ?? 'Facebook login ไม่สำเร็จ';
+        });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => error = 'Facebook login ไม่สำเร็จ: $e');
+        setState(() {
+          error = 'Facebook login ไม่สำเร็จ: $e';
+        });
       }
     } finally {
       if (mounted) {
-        setState(() => busy = false);
+        setState(() {
+          busy = false;
+        });
       }
     }
   }
@@ -206,7 +227,6 @@ class _LoginPageState extends State<LoginPage> {
                     color: Color(0xFF16866B),
                   ),
                   const SizedBox(height: 10),
-
                   const Text(
                     'MoneyFlow',
                     textAlign: TextAlign.center,
@@ -215,14 +235,11 @@ class _LoginPageState extends State<LoginPage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const Text(
                     'จัดการเงินของคุณในที่เดียว',
                     textAlign: TextAlign.center,
                   ),
-
                   const SizedBox(height: 32),
-
                   Text(
                     register ? 'สร้างบัญชี' : 'เข้าสู่ระบบ',
                     style: const TextStyle(
@@ -230,9 +247,7 @@ class _LoginPageState extends State<LoginPage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 16),
-
                   TextField(
                     controller: email,
                     keyboardType: TextInputType.emailAddress,
@@ -241,9 +256,7 @@ class _LoginPageState extends State<LoginPage> {
                       border: OutlineInputBorder(),
                     ),
                   ),
-
                   const SizedBox(height: 12),
-
                   TextField(
                     controller: password,
                     obscureText: true,
@@ -252,9 +265,7 @@ class _LoginPageState extends State<LoginPage> {
                       border: OutlineInputBorder(),
                     ),
                   ),
-
                   const SizedBox(height: 14),
-
                   FilledButton(
                     onPressed: busy ? null : runEmailAuth,
                     child: Text(
@@ -263,19 +274,16 @@ class _LoginPageState extends State<LoginPage> {
                           : 'เข้าสู่ระบบด้วยอีเมล',
                     ),
                   ),
-
                   OutlinedButton.icon(
                     onPressed: busy ? null : googleLogin,
                     icon: const Icon(Icons.g_mobiledata),
                     label: const Text('ดำเนินการต่อด้วย Google'),
                   ),
-
                   OutlinedButton.icon(
                     onPressed: busy ? null : facebookLogin,
                     icon: const Icon(Icons.facebook),
                     label: const Text('ดำเนินการต่อด้วย Facebook'),
                   ),
-
                   TextButton(
                     onPressed: busy
                         ? null
@@ -291,7 +299,6 @@ class _LoginPageState extends State<LoginPage> {
                           : 'ยังไม่มีบัญชี? สมัครสมาชิก',
                     ),
                   ),
-
                   if (busy)
                     const Padding(
                       padding: EdgeInsets.all(8),
@@ -299,16 +306,13 @@ class _LoginPageState extends State<LoginPage> {
                         child: CircularProgressIndicator(),
                       ),
                     ),
-
                   if (error != null)
                     Text(
                       error!,
                       style: const TextStyle(color: Colors.red),
                       textAlign: TextAlign.center,
                     ),
-
                   const SizedBox(height: 12),
-
                   const Text(
                     'ต้องตั้งค่า Firebase และผู้ให้บริการล็อกอินก่อนใช้งานจริง',
                     textAlign: TextAlign.center,
@@ -376,7 +380,6 @@ class _HomePageState extends State<HomePage> {
             builder: (dialogContext, refresh) {
               return AlertDialog(
                 title: const Text('เพิ่มรายการ'),
-
                 content: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -402,9 +405,7 @@ class _HomePageState extends State<HomePage> {
                           });
                         },
                       ),
-
                       const SizedBox(height: 12),
-
                       DropdownButtonFormField<String>(
                         value: category,
                         decoration: const InputDecoration(
@@ -430,12 +431,11 @@ class _HomePageState extends State<HomePage> {
                           });
                         },
                       ),
-
                       const SizedBox(height: 12),
-
                       TextField(
                         controller: amount,
-                        keyboardType: const TextInputType.numberWithOptions(
+                        keyboardType:
+                            const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
                         decoration: const InputDecoration(
@@ -443,9 +443,7 @@ class _HomePageState extends State<HomePage> {
                           border: OutlineInputBorder(),
                         ),
                       ),
-
                       const SizedBox(height: 12),
-
                       TextField(
                         controller: note,
                         decoration: const InputDecoration(
@@ -456,7 +454,6 @@ class _HomePageState extends State<HomePage> {
                     ],
                   ),
                 ),
-
                 actions: [
                   TextButton(
                     onPressed: () {
@@ -464,7 +461,6 @@ class _HomePageState extends State<HomePage> {
                     },
                     child: const Text('ยกเลิก'),
                   ),
-
                   FilledButton(
                     onPressed: () {
                       Navigator.pop(dialogContext, true);
@@ -523,7 +519,6 @@ class _HomePageState extends State<HomePage> {
               },
               child: const Text('ยกเลิก'),
             ),
-
             FilledButton(
               onPressed: () {
                 Navigator.pop(dialogContext, true);
@@ -566,22 +561,21 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-
       floatingActionButton: FloatingActionButton.extended(
         onPressed: addRecord,
         icon: const Icon(Icons.add),
         label: const Text('เพิ่มรายการ'),
       ),
-
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: records
             .orderBy('createdAt', descending: true)
             .snapshots(),
-
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(
-              child: Text('โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบ Firebase'),
+              child: Text(
+                'โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบ Firebase',
+              ),
             );
           }
 
@@ -617,13 +611,15 @@ class _HomePageState extends State<HomePage> {
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'ยอดคงเหลือ',
-                        style: TextStyle(color: Colors.white70),
+                        style: TextStyle(
+                          color: Colors.white70,
+                        ),
                       ),
-
                       Text(
                         money.format(income - expense),
                         style: const TextStyle(
@@ -632,16 +628,13 @@ class _HomePageState extends State<HomePage> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-
                       const SizedBox(height: 12),
-
                       Text(
                         'รายรับ  ${money.format(income)}',
                         style: const TextStyle(
                           color: Colors.greenAccent,
                         ),
                       ),
-
                       Text(
                         'รายจ่าย  ${money.format(expense)}',
                         style: const TextStyle(
@@ -652,9 +645,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 18),
-
               const Text(
                 'ประวัติรายการ',
                 style: TextStyle(
@@ -662,7 +653,6 @@ class _HomePageState extends State<HomePage> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               if (docs.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(28),
@@ -671,7 +661,6 @@ class _HomePageState extends State<HomePage> {
                     textAlign: TextAlign.center,
                   ),
                 ),
-
               ...docs.map((doc) {
                 final d = doc.data();
 
@@ -689,18 +678,5 @@ class _HomePageState extends State<HomePage> {
                 return Card(
                   child: ListTile(
                     leading: CircleAvatar(
-                      child: Icon(
-                        isIncome
-                            ? Icons.arrow_downward
-                            : Icons.arrow_upward,
-                      ),
-                    ),
-
-                    title: Text(
-                      noteText.isNotEmpty
-                          ? noteText
-                          : categoryText,
-                    ),
-
-                    subtitle: Text(
-                      '$categor
+                      backgroundColor: isIncome
+                          ? Colors.green.shade10
