@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/intl.dart';
 
@@ -103,27 +102,6 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> facebookLogin() async {
-    setState(() { busy = true; error = null; });
-    try {
-      final result = await FacebookAuth.instance.login();
-      if (result.status != LoginStatus.success || result.accessToken == null) {
-        setState(() => error = 'เข้าสู่ระบบ Facebook ไม่สำเร็จหรือถูกยกเลิก');
-        return;
-      }
-      final credential = FacebookAuthProvider.credential(
-        result.accessToken!.tokenString,
-      );
-      await FirebaseAuth.instance.signInWithCredential(credential);
-    } on FirebaseAuthException catch (e) {
-      setState(() => error = e.message ?? 'Facebook login ไม่สำเร็จ');
-    } catch (_) {
-      setState(() => error = 'Facebook login ยังไม่ได้ตั้งค่าใน Firebase');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
   @override
   void dispose() { email.dispose(); password.dispose(); super.dispose(); }
 
@@ -158,16 +136,11 @@ class _LoginPageState extends State<LoginPage> {
                     child: Text(register ? 'สมัครสมาชิกด้วยอีเมล' : 'เข้าสู่ระบบด้วยอีเมล')),
                   OutlinedButton.icon(onPressed: busy ? null : googleLogin,
                     icon: const Icon(Icons.g_mobiledata), label: const Text('ดำเนินการต่อด้วย Google')),
-                  OutlinedButton.icon(onPressed: busy ? null : facebookLogin,
-                    icon: const Icon(Icons.facebook), label: const Text('ดำเนินการต่อด้วย Facebook')),
                   TextButton(onPressed: () => setState(() { register = !register; error = null; }),
                     child: Text(register ? 'มีบัญชีแล้ว? เข้าสู่ระบบ' : 'ยังไม่มีบัญชี? สมัครสมาชิก')),
                   if (busy) const Center(child: Padding(
                     padding: EdgeInsets.all(8), child: CircularProgressIndicator())),
                   if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
-                  const SizedBox(height: 12),
-                  const Text('ต้องตั้งค่า Firebase และผู้ให้บริการล็อกอินก่อนใช้งานจริง',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
                 ],
               ),
             ),
