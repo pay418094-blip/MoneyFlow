@@ -583,4 +583,370 @@ class _HomePageState extends State<HomePage> {
               leading: CircleAvatar(
                 child: Icon(t.isIncome ? Icons.arrow_downward : Icons.arrow_upward),
               ),
-              title: Text(t.note.isNotEmpty ? t.note : t.catego
+                            title: Text(t.note.isNotEmpty ? t.note : t.category),
+              subtitle: Text('${t.category} · ${fmtDate(t.date)}'),
+              trailing: Text(
+                '${t.isIncome ? '+' : '-'}${money.format(t.amount)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: t.isIncome ? Colors.green : Colors.red,
+                ),
+              ),
+              onTap: () => openRecord(t),
+              onLongPress: () => deleteRecord(t),
+            ),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 12),
+          child: Text(
+            'เคล็ดลับ: แตะที่รายการเพื่อแก้ไข กดค้างเพื่อลบ',
+            style: TextStyle(color: Colors.black54, fontSize: 12),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget categoryChart(List<MapEntry<String, double>> cats) {
+    final total = cats.fold<double>(0, (a, e) => a + e.value);
+    if (total <= 0) {
+      return const Text('ยังไม่มีรายจ่ายในเดือนนี้', style: TextStyle(color: Colors.black54));
+    }
+    final values = cats.map((e) => e.value).toList();
+    final colors = [for (var i = 0; i < cats.length; i++) kChartColors[i % kChartColors.length]];
+    return Column(
+      children: [
+        SizedBox(
+          width: 180,
+          height: 180,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CustomPaint(size: const Size(180, 180), painter: DonutPainter(values, colors)),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('รายจ่ายรวม', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  Text(money.format(total), style: const TextStyle(fontWeight: FontWeight.bold)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (var i = 0; i < cats.length; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(color: colors[i], shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text(cats[i].key)),
+                Text('${(cats[i].value / total * 100).toStringAsFixed(0)}%  ${money.format(cats[i].value)}'),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget trendChart(List<Tx> all) {
+    final months = [for (var i = 0; i < 6; i++) DateTime(month.year, month.month - 5 + i)];
+    final inc = <double>[];
+    final exp = <double>[];
+    for (final m in months) {
+      double a = 0, b = 0;
+      for (final t in all) {
+        if (t.date.year == m.year && t.date.month == m.month) {
+          if (t.isIncome) {
+            a += t.amount;
+          } else {
+            b += t.amount;
+          }
+        }
+      }
+      inc.add(a);
+      exp.add(b);
+    }
+    double maxV = 0;
+    for (final v in [...inc, ...exp]) {
+      if (v > maxV) maxV = v;
+    }
+    double h(double v) => maxV <= 0 ? 2.0 : math.max(2.0, v / maxV * 110);
+    Widget bar(double v, Color c) => Container(
+          width: 10,
+          height: h(v),
+          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
+        );
+    Widget dot(Color c, String label) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+            const SizedBox(width: 4),
+            Text(label, style: const TextStyle(fontSize: 12)),
+          ],
+        );
+    return Column(
+      children: [
+        SizedBox(
+          height: 130,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var i = 0; i < 6; i++)
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      bar(inc[i], Colors.green),
+                      const SizedBox(width: 3),
+                      bar(exp[i], Colors.orange),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (var i = 0; i < 6; i++)
+              Expanded(
+                child: Text(
+                  kMonthsShort[months[i].month - 1],
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            dot(Colors.green, 'รายรับ'),
+            const SizedBox(width: 16),
+            dot(Colors.orange, 'รายจ่าย'),
+          ],
+        ),
+      ],
+    );
+  }
+  Widget summaryTab(List<Tx> all, List<Tx> items) {
+    double income = 0, expense = 0;
+    final byCat = <String, double>{};
+    for (final t in items) {
+      if (t.isIncome) {
+        income += t.amount;
+      } else {
+        expense += t.amount;
+        byCat[t.category] = (byCat[t.category] ?? 0) + t.amount;
+      }
+    }
+    final cats = byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final maxV = income > expense ? income : expense;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      children: [
+        sectionCard(
+          'รายรับ เทียบ รายจ่าย',
+          Column(
+            children: [
+              barRow('รายรับ', income, maxV, Colors.green),
+              barRow('รายจ่าย', expense, maxV, Colors.orange),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'คงเหลือ ${money.format(income - expense)}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: income >= expense ? Colors.green : Colors.red,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        sectionCard('รายจ่ายตามหมวดหมู่', categoryChart(cats)),
+        sectionCard('6 เดือนล่าสุด', trendChart(all)),
+      ],
+    );
+  }
+
+  Widget budgetTile(String cat, double spent, Map<String, double> budgets) {
+    final limit = budgets[cat] ?? 0;
+    final has = limit > 0;
+    final ratio = has ? spent / limit : 0.0;
+    final color = ratio >= 1 ? Colors.red : (ratio >= 0.8 ? Colors.orange : Colors.green);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => setLimit(cat, budgets),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(cat, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(
+                    has
+                        ? '${money.format(spent)} / ${money.format(limit)}'
+                        : (spent > 0 ? money.format(spent) : 'แตะเพื่อตั้งงบ'),
+                    style: const TextStyle(color: Colors.black54),
+                  ),
+                ],
+              ),
+              if (has) ...[
+                const SizedBox(height: 8),
+                LinearProgressIndicator(
+                  value: ratio > 1 ? 1.0 : ratio,
+                  minHeight: 10,
+                  borderRadius: BorderRadius.circular(5),
+                  color: color,
+                  backgroundColor: Colors.black12,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  spent > limit
+                      ? 'เกินงบ ${money.format(spent - limit)}'
+                      : 'เหลือ ${money.format(limit - spent)}',
+                  style: TextStyle(fontSize: 12, color: color),
+                ),
+              ],
+              if (!has && spent > 0)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'ยังไม่ได้ตั้งงบ แตะเพื่อตั้ง',
+                    style: TextStyle(fontSize: 12, color: Colors.black45),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget budgetTab(List<Tx> items) {
+    final spent = <String, double>{};
+    for (final t in items) {
+      if (!t.isIncome) spent[t.category] = (spent[t.category] ?? 0) + t.amount;
+    }
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: userDoc.snapshots(),
+      builder: (context, snap) {
+        final budgets = <String, double>{};
+        final raw = snap.data?.data()?['budgets'];
+        if (raw is Map) {
+          raw.forEach((k, v) {
+            if (v is num) budgets[k.toString()] = v.toDouble();
+          });
+        }
+        double totalLimit = 0, totalSpent = 0;
+        for (final c in kExpenseCategories) {
+          final l = budgets[c] ?? 0;
+          if (l > 0) {
+            totalLimit += l;
+            totalSpent += spent[c] ?? 0;
+          }
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            sectionCard(
+              'งบรวมต่อเดือน',
+              totalLimit <= 0
+                  ? const Text('ยังไม่ได้ตั้งงบ แตะที่หมวดด้านล่างเพื่อตั้งงบ',
+                      style: TextStyle(color: Colors.black54))
+                  : Column(
+                      children: [
+                        barRow('ใช้ไปแล้ว', totalSpent, totalLimit, totalSpent > totalLimit ? Colors.red : Colors.green),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            totalSpent > totalLimit
+                                ? 'เกินงบ ${money.format(totalSpent - totalLimit)}'
+                                : 'เหลือ ${money.format(totalLimit - totalSpent)} จากงบ ${money.format(totalLimit)}',
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            for (final c in kExpenseCategories) budgetTile(c, spent[c] ?? 0, budgets),
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'งบที่ตั้งไว้ใช้กับทุกเดือน แตะที่หมวดเพื่อแก้ไขหรือลบ',
+                style: TextStyle(color: Colors.black54, fontSize: 12),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('MoneyFlow'),
+        actions: [
+          IconButton(
+            tooltip: 'ออกจากระบบ',
+            onPressed: () => FirebaseAuth.instance.signOut(),
+            icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
+      floatingActionButton: tab == 0
+          ? FloatingActionButton.extended(
+              onPressed: () => openRecord(),
+              icon: const Icon(Icons.add),
+              label: const Text('เพิ่มรายการ'),
+            )
+          : null,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (i) => setState(() => tab = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.receipt_long), label: 'รายการ'),
+          NavigationDestination(icon: Icon(Icons.pie_chart), label: 'สรุป'),
+          NavigationDestination(icon: Icon(Icons.savings), label: 'งบประมาณ'),
+        ],
+      ),
+      body: Column(
+        children: [
+          monthBar(),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: records.snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return const Center(child: Text('โหลดข้อมูลไม่สำเร็จ'));
+                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+                final all = snapshot.data!.docs.map(Tx.fromDoc).toList();
+                final items = all
+                    .where((t) => t.date.year == month.year && t.date.month == month.month)
+                    .toList()
+                  ..sort((a, b) => b.date.compareTo(a.date));
+                if (tab == 1) return summaryTab(all, items);
+                if (tab == 2) return budgetTab(items);
+                return listTab(items);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
