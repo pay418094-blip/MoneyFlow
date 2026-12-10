@@ -4,7 +4,8 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
@@ -24,12 +25,19 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.29.3'
+
+      - name: Show Flutter version
+        run: flutter --version
 
       - name: Generate Android project
         run: flutter create --platforms=android --org com.moneyflow .
 
       - name: Get dependencies
         run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze
 
       - name: Build APK
         run: flutter build apk --release
@@ -39,4 +47,3 @@ jobs:
         with:
           name: MoneyFlow-APK
           path: build/app/outputs/flutter-apk/app-release.apk
-          
