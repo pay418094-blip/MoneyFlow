@@ -22,21 +22,18 @@ class MoneyFlowApp extends StatelessWidget {
       title: 'MoneyFlow',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF16866B),
-          brightness: Brightness.light,
-        ),
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF5F8F7),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.green,
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF5F7FA),
       ),
       home: const AuthGate(),
     );
   }
 }
 
-typedef MyApp = MoneyFlowApp;
-
-// AUTH GATE
+// ================= AUTH GATE =================
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -52,15 +49,17 @@ class AuthGate extends StatelessWidget {
           );
         }
 
-        return snapshot.data == null
-            ? const LoginPage()
-            : const HomePage();
+        if (snapshot.hasData) {
+          return const HomePage();
+        }
+
+        return const LoginPage();
       },
     );
   }
 }
 
-// LOGIN PAGE
+// ================= LOGIN PAGE =================
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -70,289 +69,108 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final email = TextEditingController();
-  final password = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
 
-  bool register = false;
-  bool busy = false;
-  String? error;
+  bool isRegister = false;
+  bool isLoading = false;
+  bool obscurePassword = true;
 
-  Future<void> runEmailAuth() async {
-    setState(() {
-      busy = true;
-      error = null;
-    });
+  Future<void> emailLogin() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text.trim();
+
+    if (email.isEmpty || password.isEmpty) {
+      showMessage('กรุณากรอกอีเมลและรหัสผ่าน');
+      return;
+    }
+
+    setState(() => isLoading = true);
 
     try {
-      if (register) {
+      if (isRegister) {
         await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: email.text.trim(),
-          password: password.text,
+          email: email,
+          password: password,
         );
       } else {
         await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: email.text.trim(),
-          password: password.text,
+          email: email,
+          password: password,
         );
       }
     } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        setState(() {
-          error = e.message ?? 'เข้าสู่ระบบไม่สำเร็จ';
-        });
-      }
+      showMessage(e.message ?? 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ');
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          error = 'เกิดข้อผิดพลาด: $e';
-        });
-      }
+      showMessage('เกิดข้อผิดพลาด: $e');
     } finally {
       if (mounted) {
-        setState(() {
-          busy = false;
-        });
+        setState(() => isLoading = false);
       }
     }
   }
 
   Future<void> googleLogin() async {
-    setState(() {
-      busy = true;
-      error = null;
-    });
+    setState(() => isLoading = true);
 
     try {
-      final account = await GoogleSignIn().signIn();
+      final GoogleSignInAccount? googleUser =
+          await GoogleSignIn().signIn();
 
-      if (account == null) return;
+      if (googleUser == null) return;
 
-      final tokens = await account.authentication;
+      final googleAuth = await googleUser.authentication;
 
       final credential = GoogleAuthProvider.credential(
-        accessToken: tokens.accessToken,
-        idToken: tokens.idToken,
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
       );
 
       await FirebaseAuth.instance.signInWithCredential(credential);
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        setState(() {
-          error = e.message ?? 'Google login ไม่สำเร็จ';
-        });
-      }
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          error = 'Google login ไม่สำเร็จ: $e';
-        });
-      }
+      showMessage('Google Login ไม่สำเร็จ: $e');
     } finally {
       if (mounted) {
-        setState(() {
-          busy = false;
-        });
+        setState(() => isLoading = false);
       }
     }
   }
 
   Future<void> facebookLogin() async {
-    setState(() {
-      busy = true;
-      error = null;
-    });
+    setState(() => isLoading = true);
 
     try {
-      final result = await FacebookAuth.instance.login();
+      final LoginResult result =
+          await FacebookAuth.instance.login();
 
-      if (result.status != LoginStatus.success ||
-          result.accessToken == null) {
-        if (mounted) {
-          setState(() {
-            error = 'เข้าสู่ระบบ Facebook ไม่สำเร็จ';
-          });
+      if (result.status == LoginStatus.success) {
+        final accessToken = result.accessToken;
+
+        if (accessToken == null) {
+          showMessage('ไม่พบ Facebook Access Token');
+          return;
         }
-        return;
-      }
 
-      final credential = FacebookAuthProvider.credential(
-        result.accessToken!.tokenString,
-      );
+        final credential = FacebookAuthProvider.credential(
+          accessToken.tokenString,
+        );
 
-      await FirebaseAuth.instance.signInWithCredential(credential);
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        setState(() {
-          error = e.message ?? 'Facebook login ไม่สำเร็จ';
-        });
+        await FirebaseAuth.instance.signInWithCredential(
+          credential,
+        );
+      } else if (result.status == LoginStatus.cancelled) {
+        showMessage('ยกเลิกการเข้าสู่ระบบ');
+      } else {
+        showMessage(result.message ?? 'Facebook Login ไม่สำเร็จ');
       }
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          error = 'Facebook login ไม่สำเร็จ: $e';
-        });
-      }
+      showMessage('Facebook Login ไม่สำเร็จ: $e');
     } finally {
       if (mounted) {
-        setState(() {
-          busy = false;
-        });
+        setState(() => isLoading = false);
       }
     }
   }
-
-  @override
-  void dispose() {
-    email.dispose();
-    password.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(
-                    Icons.account_balance_wallet_rounded,
-                    size: 58,
-                    color: Color(0xFF16866B),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'MoneyFlow',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const Text(
-                    'จัดการเงินของคุณในที่เดียว',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 32),
-                  Text(
-                    register ? 'สร้างบัญชี' : 'เข้าสู่ระบบ',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'อีเมล',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: password,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'รหัสผ่าน (อย่างน้อย 6 ตัว)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: busy ? null : runEmailAuth,
-                    child: Text(
-                      register
-                          ? 'สมัครสมาชิกด้วยอีเมล'
-                          : 'เข้าสู่ระบบด้วยอีเมล',
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: busy ? null : googleLogin,
-                    icon: const Icon(Icons.g_mobiledata),
-                    label: const Text('ดำเนินการต่อด้วย Google'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: busy ? null : facebookLogin,
-                    icon: const Icon(Icons.facebook),
-                    label: const Text('ดำเนินการต่อด้วย Facebook'),
-                  ),
-                  TextButton(
-                    onPressed: busy
-                        ? null
-                        : () {
-                            setState(() {
-                              register = !register;
-                              error = null;
-                            });
-                          },
-                    child: Text(
-                      register
-                          ? 'มีบัญชีแล้ว? เข้าสู่ระบบ'
-                          : 'ยังไม่มีบัญชี? สมัครสมาชิก',
-                    ),
-                  ),
-                  if (busy)
-                    const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Center(
-                        child: CircularProgressIndicator(),
-                      ),
-                    ),
-                  if (error != null)
-                    Text(
-                      error!,
-                      style: const TextStyle(color: Colors.red),
-                      textAlign: TextAlign.center,
-                    ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'ต้องตั้งค่า Firebase และผู้ให้บริการล็อกอินก่อนใช้งานจริง',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.black54,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// HOME PAGE
-
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
-
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  final money = NumberFormat.currency(
-    locale: 'th_TH',
-    symbol: '฿',
-    decimalDigits: 2,
-  );
-
-  String get uid => FirebaseAuth.instance.currentUser!.uid;
-
-  CollectionReference<Map<String, dynamic>> get records =>
-      FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .collection('transactions');
 
   void showMessage(String message) {
     if (!mounted) return;
@@ -362,323 +180,476 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ADD RECORD
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
 
-  Future<void> addRecord() async {
-    final amount = TextEditingController();
-    final note = TextEditingController();
-
-    String type = 'expense';
-    String category = 'อาหาร';
-
-    try {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) {
-          return StatefulBuilder(
-            builder: (dialogContext, refresh) {
-              return AlertDialog(
-                title: const Text('เพิ่มรายการ'),
-                content: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      DropdownButtonFormField<String>(
-                        value: type,
-                        decoration: const InputDecoration(
-                          labelText: 'ประเภท',
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'income',
-                            child: Text('รายรับ'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'expense',
-                            child: Text('รายจ่าย'),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          refresh(() {
-                            type = v ?? 'expense';
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: category,
-                        decoration: const InputDecoration(
-                          labelText: 'หมวดหมู่',
-                        ),
-                        items: const [
-                          'อาหาร',
-                          'เดินทาง',
-                          'ช้อปปิ้ง',
-                          'บ้าน',
-                          'เงินเดือน',
-                          'ธุรกิจ',
-                          'อื่นๆ',
-                        ].map((v) {
-                          return DropdownMenuItem(
-                            value: v,
-                            child: Text(v),
-                          );
-                        }).toList(),
-                        onChanged: (v) {
-                          refresh(() {
-                            category = v ?? 'อื่นๆ';
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: amount,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'จำนวนเงิน (บาท)',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: note,
-                        decoration: const InputDecoration(
-                          labelText: 'รายละเอียด',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ],
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.account_balance_wallet,
+                  size: 80,
+                  color: Colors.green,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'MoneyFlow',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                actions: [
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(dialogContext, false);
-                    },
-                    child: const Text('ยกเลิก'),
+                const SizedBox(height: 8),
+                Text(
+                  isRegister ? 'สร้างบัญชีใหม่' : 'จัดการเงินของคุณ',
+                  style: const TextStyle(color: Colors.grey),
+                ),
+                const SizedBox(height: 32),
+                TextField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'อีเมล',
+                    prefixIcon: Icon(Icons.email),
+                    border: OutlineInputBorder(),
                   ),
-                  FilledButton(
-                    onPressed: () {
-                      Navigator.pop(dialogContext, true);
-                    },
-                    child: const Text('บันทึก'),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: passwordController,
+                  obscureText: obscurePassword,
+                  decoration: InputDecoration(
+                    labelText: 'รหัสผ่าน',
+                    prefixIcon: const Icon(Icons.lock),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        obscurePassword
+                            ? Icons.visibility
+                            : Icons.visibility_off,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          obscurePassword = !obscurePassword;
+                        });
+                      },
+                    ),
                   ),
-                ],
-              );
-            },
-          );
-        },
-      );
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: isLoading ? null : emailLogin,
+                    child: isLoading
+                        ? const CircularProgressIndicator()
+                        : Text(
+                            isRegister ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ',
+                          ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() => isRegister = !isRegister);
+                  },
+                  child: Text(
+                    isRegister
+                        ? 'มีบัญชีแล้ว? เข้าสู่ระบบ'
+                        : 'ยังไม่มีบัญชี? สมัครสมาชิก',
+                  ),
+                ),
+                const Divider(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: isLoading ? null : googleLogin,
+                    icon: const Icon(Icons.g_mobiledata, size: 28),
+                    label: const Text('เข้าสู่ระบบด้วย Google'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: isLoading ? null : facebookLogin,
+                    icon: const Icon(Icons.facebook),
+                    label: const Text('เข้าสู่ระบบด้วย Facebook'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-      if (ok != true) return;
+// ================= HOME PAGE =================
 
-      final value = double.tryParse(amount.text.trim());
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
-      if (value == null || !value.isFinite || value <= 0) {
-        showMessage('กรุณากรอกจำนวนเงินให้ถูกต้อง');
-        return;
-      }
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
 
-      await records.add({
+class _HomePageState extends State<HomePage> {
+  User get currentUser => FirebaseAuth.instance.currentUser!;
+
+  CollectionReference<Map<String, dynamic>> get transactions =>
+      FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .collection('transactions');
+
+  final currencyFormat = NumberFormat('#,##0.00', 'en_US');
+
+  void showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  // ================= ADD RECORD =================
+
+  Future<void> addRecord({
+    required String type,
+    required double amount,
+    required String category,
+    required String note,
+  }) async {
+    if (amount <= 0) {
+      showMessage('กรุณากรอกจำนวนเงินให้ถูกต้อง');
+      return;
+    }
+
+    try {
+      await transactions.add({
         'type': type,
+        'amount': amount,
         'category': category,
-        'amount': value,
-        'note': note.text.trim(),
+        'note': note,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
-      showMessage('บันทึกรายการเรียบร้อยแล้ว');
+      showMessage('บันทึกรายการสำเร็จ');
     } catch (e) {
       showMessage('บันทึกไม่สำเร็จ: $e');
-    } finally {
-      amount.dispose();
-      note.dispose();
     }
   }
 
-  // DELETE RECORD
+  // ================= DELETE RECORD =================
 
   Future<void> deleteRecord(
     BuildContext context,
-    DocumentSnapshot<Map<String, dynamic>> doc,
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
   ) async {
-    final delete = await showDialog<bool>(
+    final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('ลบรายการนี้?'),
+          title: const Text('ยืนยันการลบ'),
           content: const Text('คุณต้องการลบรายการนี้หรือไม่?'),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
+              onPressed: () =>
+                  Navigator.pop(dialogContext, false),
               child: const Text('ยกเลิก'),
             ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              child: const Text('ลบ'),
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, true),
+              child: const Text(
+                'ลบ',
+                style: TextStyle(color: Colors.red),
+              ),
             ),
           ],
         );
       },
     );
 
-    if (delete != true) return;
+    if (confirm != true) return;
 
     try {
-      await doc.reference.delete();
-      showMessage('ลบรายการเรียบร้อยแล้ว');
+      await transactions.doc(doc.id).delete();
+      showMessage('ลบรายการสำเร็จ');
     } catch (e) {
       showMessage('ลบรายการไม่สำเร็จ: $e');
     }
   }
 
-  // BUILD HOME
+  // ================= ADD RECORD DIALOG =================
+
+  void showAddDialog(String type) {
+    final amountController = TextEditingController();
+    final noteController = TextEditingController();
+
+    final categories = type == 'income'
+        ? ['เงินเดือน', 'ธุรกิจ', 'โบนัส', 'อื่นๆ']
+        : ['อาหาร', 'เดินทาง', 'ช้อปปิ้ง', 'บิล', 'อื่นๆ'];
+
+    String selectedCategory = categories.first;
+    bool saving = false;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(
+                type == 'income' ? 'เพิ่มรายรับ' : 'เพิ่มรายจ่าย',
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: amountController,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'จำนวนเงิน',
+                        suffixText: 'บาท',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      value: selectedCategory,
+                      decoration: const InputDecoration(
+                        labelText: 'หมวดหมู่',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: categories.map((category) {
+                        return DropdownMenuItem(
+                          value: category,
+                          child: Text(category),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() {
+                            selectedCategory = value;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: noteController,
+                      decoration: const InputDecoration(
+                        labelText: 'รายละเอียดเพิ่มเติม',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                  child: const Text('ยกเลิก'),
+                ),
+                ElevatedButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final amount = double.tryParse(
+                            amountController.text.trim(),
+                          );
+
+                          if (amount == null || amount <= 0) {
+                            showMessage('กรุณากรอกจำนวนเงินให้ถูกต้อง');
+                            return;
+                          }
+
+                          setDialogState(() => saving = true);
+
+                          try {
+                            await addRecord(
+                              type: type,
+                              amount: amount,
+                              category: selectedCategory,
+                              note: noteController.text.trim(),
+                            );
+
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                          } finally {
+                            amountController.dispose();
+                            noteController.dispose();
+                          }
+                        },
+                  child: saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text('บันทึก'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ================= LOGOUT =================
+
+  Future<void> logout() async {
+    try {
+      await GoogleSignIn().signOut();
+      await FacebookAuth.instance.logOut();
+      await FirebaseAuth.instance.signOut();
+    } catch (e) {
+      showMessage('ออกจากระบบไม่สำเร็จ: $e');
+    }
+  }
+
+  // ================= BUILD =================
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('MoneyFlow'),
+        title: const Text(
+          'MoneyFlow',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         actions: [
           IconButton(
-            tooltip: 'ออกจากระบบ',
-            onPressed: () async {
-              try {
-                await FirebaseAuth.instance.signOut();
-              } catch (e) {
-                showMessage('ออกจากระบบไม่สำเร็จ: $e');
-              }
-            },
+            onPressed: logout,
             icon: const Icon(Icons.logout),
+            tooltip: 'ออกจากระบบ',
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: addRecord,
-        icon: const Icon(Icons.add),
-        label: const Text('เพิ่มรายการ'),
-      ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: records
+        stream: transactions
             .orderBy('createdAt', descending: true)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(
-              child: Text(
-                'โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบ Firebase',
-              ),
+              child: Text('เกิดข้อผิดพลาดในการโหลดข้อมูล'),
             );
           }
 
-          if (!snapshot.hasData) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(),
             );
           }
 
-          final docs = snapshot.data!.docs;
+          final docs = snapshot.data?.docs ?? [];
 
-          double income = 0;
-          double expense = 0;
+          double totalIncome = 0;
+          double totalExpense = 0;
 
-          for (final d in docs) {
-            final data = d.data();
-
-            final value =
+          for (final doc in docs) {
+            final data = doc.data();
+            final amount =
                 (data['amount'] as num?)?.toDouble() ?? 0;
 
             if (data['type'] == 'income') {
-              income += value;
-            } else {
-              expense += value;
+              totalIncome += amount;
+            } else if (data['type'] == 'expense') {
+              totalExpense += amount;
             }
           }
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
+          final balance = totalIncome - totalExpense;
+
+          return Column(
             children: [
-              Card(
-                color: const Color(0xFF173A36),
-                child: Padding(
+              // SUMMARY
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.green.shade700,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'ยอดคงเหลือ',
+                        'ยอดเงินคงเหลือ',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: Colors.white,
+                          fontSize: 16,
                         ),
                       ),
+                      const SizedBox(height: 8),
                       Text(
-                        money.format(income - expense),
+                        '${currencyFormat.format(balance)} บาท',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 30,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'รายรับ  ${money.format(income)}',
-                        style: const TextStyle(
-                          color: Colors.greenAccent,
-                        ),
-                      ),
-                      Text(
-                        'รายจ่าย  ${money.format(expense)}',
-                        style: const TextStyle(
-                          color: Colors.orangeAccent,
-                        ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _summaryItem(
+                              'รายรับ',
+                              totalIncome,
+                              Colors.white,
+                              Icons.arrow_downward,
+                            ),
+                          ),
+                          Expanded(
+                            child: _summaryItem(
+                              'รายจ่าย',
+                              totalExpense,
+                              Colors.white,
+                              Icons.arrow_upward,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
-              const Text(
-                'ประวัติรายการ',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+
+              // ADD BUTTONS
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
                 ),
-              ),
-              if (docs.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(28),
-                  child: Text(
-                    'ยังไม่มีรายการ กด “เพิ่มรายการ” เพื่อเริ่มบันทึก',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ...docs.map((doc) {
-                final d = doc.data();
-
-                final isIncome = d['type'] == 'income';
-
-                final value =
-                    (d['amount'] as num?)?.toDouble() ?? 0;
-
-                final noteText =
-                    (d['note'] as String?) ?? '';
-
-                final categoryText =
-                    (d['category'] ?? 'รายการ').toString();
-
-                final timestamp = d['createdAt'];
-
-                String dateText = 'กำลังบันทึกเวลา';
-
-                if (timestamp is Timestamp) {
-                  dateText = DateFormat(
-                    'dd/MM/yyyy HH:mm',
-     
+                child: Row(
+                  children: [
+                    Expanded(
+ 
