@@ -34,7 +34,6 @@ class MoneyFlowApp extends StatelessWidget {
   }
 }
 
-// รองรับ test เดิมที่เรียก MyApp
 typedef MyApp = MoneyFlowApp;
 
 // AUTH GATE
@@ -675,8 +674,11 @@ class _HomePageState extends State<HomePage> {
                 final categoryText =
                     (d['category'] ?? 'รายการ').toString();
 
-                return Card(
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: isIncome
-                          ? Colors.green.shade10
+                final timestamp = d['createdAt'];
+
+                String dateText = 'กำลังบันทึกเวลา';
+
+                if (timestamp is Timestamp) {
+                  dateText = DateFormat(
+                    'dd/MM/yyyy HH:mm',
+     
